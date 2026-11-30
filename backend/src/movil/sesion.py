@@ -93,6 +93,9 @@ class _Entradas:
     canales: dict | None = None
     problemas2: list[Problema] = field(default_factory=list)
     archivo2: str | None = None  # None si se cargó o editó como tabla en la pantalla
+    # Los totales salieron del mes anterior (heredados del aprobado o armados solos): si se reemplaza el mes
+    # anterior, se vuelven a armar desde el archivo nuevo. Los que cargó o tocó el planner se quedan.
+    totales_del_base: bool = False
     base: dict | None = None
     apertura: dict = field(default_factory=dict)
     problemas_base: list[Problema] = field(default_factory=list)
@@ -174,6 +177,7 @@ class Sesion:
 
         def cambio():
             self._e.canales, self._e.problemas2, self._e.archivo2 = canales, problemas, nombre
+            self._e.totales_del_base = False
             detalle = f"{nombre} · {len(canales)} canales" if nombre else f"{len(canales)} canales, editados a mano"
             return Ajuste("cargar_input2", detalle, autor, cuando, motivo)
         self._aplicar(cambio)
@@ -234,7 +238,7 @@ class Sesion:
         def cambio():
             campo = "kilos" if unidad == "kilos" else "plata"
             self._e.canales = {c: replace(t, **{campo: nuevos[c]}) for c, t in self._e.canales.items()}
-            self._e.archivo2 = None
+            self._e.archivo2, self._e.totales_del_base = None, False
             que = "faltaban" if diferencia > 0 else "sobraban"
             detalle = f"Repartió entre los canales la diferencia en {unidad}: {que} {a_texto(abs(diferencia))}"
             return Ajuste("repartir_diferencia", detalle, autor, cuando, motivo)
@@ -383,7 +387,7 @@ class Sesion:
 
         def cambio():
             self._e.canales = {c: replace(t, plata=pesos[c]) for c, t in self._e.canales.items()}
-            self._e.archivo2 = None
+            self._e.archivo2, self._e.totales_del_base = None, False
             return Ajuste("proponer_pesos", "Pesos por canal según los kilos repartidos", autor, cuando, motivo)
         self._aplicar(cambio)
 
@@ -463,6 +467,7 @@ class Sesion:
 
         def cambio():
             self._e.canales, self._e.problemas2, self._e.archivo2 = totales, [], "Armados desde el mes anterior"
+            self._e.totales_del_base = True
             return Ajuste("cargar_input2", f"{len(totales)} canales, armados desde el mes anterior", autor, cuando)
         self._aplicar(cambio)
         return True
@@ -489,7 +494,7 @@ class Sesion:
     def quitar_input2(self, autor: str, cuando: datetime) -> None:
         """Saca los totales por canal: para volver a armarlos en la pantalla desde el mes anterior."""
         def cambio():
-            self._e.canales, self._e.problemas2, self._e.archivo2 = None, [], None
+            self._e.canales, self._e.problemas2, self._e.archivo2, self._e.totales_del_base = None, [], None, False
             return Ajuste("quitar_input2", "Sacó los totales por canal", autor, cuando)
         self._aplicar(cambio)
 
@@ -525,6 +530,8 @@ class Sesion:
             self._e.apertura_plata = apertura_plata
             self._e.problemas_base = problemas + problemas_apertura + problemas_plata
             self._e.archivo_base = nombre
+            if self._e.totales_del_base:
+                self._e.canales, self._e.problemas2, self._e.archivo2, self._e.totales_del_base = None, [], None, False
             return Ajuste("cargar_base", nombre, autor, cuando)
         self._aplicar(cambio)
 
@@ -940,6 +947,7 @@ class Sesion:
             self._e.precios, self._e.apertura_plata = precios, apertura_plata
             self._e.archivo_base = f"Móvil aprobado de {de}"
             self._e.canales, self._e.problemas2, self._e.archivo2 = canales, [], f"Totales de {de}"
+            self._e.totales_del_base = True
             for id_, canal, categorias, limite, kilos, nns in foto["reglas"]:
                 self.reglas[id_] = ReglaCargada(_regla(id_, canal, categorias, limite, kilos, nns), ajuste)
             self._proxima_regla = 1 + max((int(i[1:]) for i in self.reglas), default=0)
