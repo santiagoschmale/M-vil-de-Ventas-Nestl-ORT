@@ -98,6 +98,33 @@ def test_el_mes_siguiente_arranca_del_aprobado():
         assert s.recorrido.kilos.celdas is not None  # con el objetivo nuevo, reparte
 
 
+def test_reemplazar_el_mes_anterior_heredado_vuelve_a_armar_los_totales_desde_el_archivo():
+    """Lo aprobado es tentativo: el mes siguiente puede reemplazarlo por lo que se vendió, y los totales
+    por canal arrancan de ese archivo, no de los heredados del aprobado."""
+    r = Repositorio(_almacen(), hoy=HOY)
+    with r.usar() as s:
+        _armar(s)
+    r.empezar_siguiente(P, DESPUES)
+    with r.usar("2026-11") as s:
+        s.cargar_base(MUESTRA / "base_mes_anterior.xlsx", "vendido de octubre.xlsx", P, DESPUES)
+        assert s.entradas.canales is None  # se arman de nuevo desde el archivo, como el primer mes
+        assert "los totales por canal se arman desde este archivo" in s.historial[-1].detalle
+        s.cargar_input1(MUESTRA / "input1_objetivo.xlsx", "objetivo de noviembre.xlsx", P, DESPUES)
+        assert s.precarga_de_totales() is not None  # la pantalla los propone desde el archivo nuevo
+
+
+def test_reemplazar_el_mes_anterior_no_pisa_los_totales_que_cargo_el_planner():
+    r = Repositorio(_almacen(), hoy=HOY)
+    with r.usar() as s:
+        _armar(s)
+    r.empezar_siguiente(P, DESPUES)
+    with r.usar("2026-11") as s:
+        s.cargar_input2((MUESTRA / "input2_sin_sku_nuevo.tsv").read_text(encoding="utf-8"), P, DESPUES)
+        totales = s.entradas.canales
+        s.cargar_base(MUESTRA / "base_mes_anterior.xlsx", "vendido de octubre.xlsx", P, DESPUES)
+        assert s.entradas.canales == totales
+
+
 def test_el_mes_siguiente_exige_el_anterior_aprobado():
     r = Repositorio(_almacen(), hoy=HOY)
     with r.usar() as s:
