@@ -108,6 +108,7 @@ def test_reemplazar_el_mes_anterior_heredado_vuelve_a_armar_los_totales_desde_el
     with r.usar("2026-11") as s:
         s.cargar_base(MUESTRA / "base_mes_anterior.xlsx", "vendido de octubre.xlsx", P, DESPUES)
         assert s.entradas.canales is None  # se arman de nuevo desde el archivo, como el primer mes
+        assert "los totales por canal se arman desde este archivo" in s.historial[-1].detalle
         s.cargar_input1(MUESTRA / "input1_objetivo.xlsx", "objetivo de noviembre.xlsx", P, DESPUES)
         assert s.precarga_de_totales() is not None  # la pantalla los propone desde el archivo nuevo
 

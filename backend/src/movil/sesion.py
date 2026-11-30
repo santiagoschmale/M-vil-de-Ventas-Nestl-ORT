@@ -530,9 +530,10 @@ class Sesion:
             self._e.apertura_plata = apertura_plata
             self._e.problemas_base = problemas + problemas_apertura + problemas_plata
             self._e.archivo_base = nombre
-            if self._e.totales_del_base:
-                self._e.canales, self._e.problemas2, self._e.archivo2, self._e.totales_del_base = None, [], None, False
-            return Ajuste("cargar_base", nombre, autor, cuando)
+            if not self._e.totales_del_base:
+                return Ajuste("cargar_base", nombre, autor, cuando)
+            self._e.canales, self._e.problemas2, self._e.archivo2, self._e.totales_del_base = None, [], None, False
+            return Ajuste("cargar_base", f"{nombre} · los totales por canal se arman desde este archivo", autor, cuando)
         self._aplicar(cambio)
 
     # --- ajustes del planner -----------------------------------------------
